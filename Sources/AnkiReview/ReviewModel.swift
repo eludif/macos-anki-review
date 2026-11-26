@@ -50,14 +50,14 @@ final class ReviewModel {
         card = nil
         revealed = false
         notice = nil
+        stats = nil
         refreshStats()
     }
 
     /// Due counts are a nicety; failures leave them blank rather than showing an error.
     func refreshStats() {
         let deck = selectedDeck
-        stats = nil
-        guard !deck.isEmpty else { return }
+        guard !deck.isEmpty else { stats = nil; return }
         Task {
             let result = try? await anki.stats(deck: deck)
             if selectedDeck == deck { stats = result ?? nil }
@@ -84,6 +84,7 @@ final class ReviewModel {
             case .start:
                 reviewed = 0
                 card = try await anki.start(deck: selectedDeck)
+                refreshStats()
             case .reveal:
                 guard let card else { return }
                 self.card = try await anki.reveal(card)
@@ -91,6 +92,7 @@ final class ReviewModel {
                 guard let card else { return }
                 self.card = try await anki.grade(card, ease: ease)
                 reviewed += 1
+                refreshStats()
             }
             revealed = operation == .reveal && card != nil
             if card == nil {

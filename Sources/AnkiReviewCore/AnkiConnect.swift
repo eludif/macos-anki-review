@@ -18,9 +18,9 @@ public enum ReviewError: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .connection, .refused:
-            "AnkiConnect is unreachable at 127.0.0.1:8765. Check that the add-on is enabled in Anki Desktop, then reload decks."
+            "Nothing answered on 127.0.0.1:8765, where AnkiConnect listens. Start Anki, or open it and check that AnkiConnect is enabled in Tools → Add-ons."
         case .addonMissing:
-            "AnkiConnect was not found in the default Anki folder. In Anki Desktop, use Tools → Add-ons → Get Add-ons and enter 2055492159. Restart Anki once after installing, then reload decks."
+            "AnkiConnect was not found in the default Anki folder. In Anki Desktop, use Tools → Add-ons → Get Add-ons and enter 2055492159. Restart Anki once after installing, then try again."
         case .api: "AnkiConnect rejected the request. Check the add-on and Anki Desktop."
         case .response: "AnkiConnect returned an unexpected response."
         case .deck: "Anki could not start a review for this deck."

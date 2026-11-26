@@ -8,17 +8,17 @@ struct ReviewView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.horizontal, 16)
-                .padding(.top, 13)
-                .padding(.bottom, 11)
-            Rectangle().fill(Theme.hairline).frame(height: 1)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+            Rectangle().fill(Theme.edge).frame(height: 1)
             content
-                .padding(16)
-                .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.revealed)
-                .animation(.spring(response: 0.38, dampingFraction: 0.86), value: model.card?.id)
-                .animation(.easeOut(duration: 0.2), value: model.notice)
+                .padding(14)
+                .animation(.spring(response: 0.34, dampingFraction: 0.88), value: model.revealed)
+                .animation(.spring(response: 0.34, dampingFraction: 0.88), value: model.card?.id)
+                .animation(.easeOut(duration: 0.18), value: model.notice)
         }
-        .frame(width: 384)
+        .frame(width: 372)
+        .background(Theme.desk)
         .onAppear { model.popupOpened() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             model.popupOpened()
@@ -29,29 +29,17 @@ struct ReviewView: View {
     // MARK: Header
 
     private var header: some View {
-        HStack(spacing: 10) {
-            BrandMark(size: 24)
+        HStack(spacing: 9) {
+            BrandMark(size: 20)
             deckMenu
             Spacer(minLength: 8)
             if model.busy {
                 ProgressView().controlSize(.small)
-            } else if model.card != nil, model.reviewed > 0 {
-                HStack(spacing: 4) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 9, weight: .bold))
-                    Text("\(model.reviewed)")
-                        .monospacedDigit()
-                }
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.gold)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(Theme.gold.opacity(0.12), in: Capsule())
-                .help("\(model.reviewed) reviewed this session")
+            } else if model.card != nil, let stats = model.stats {
+                AnkiCounts(stats: stats)
             }
             moreMenu
         }
-        .frame(height: 26)
     }
 
     private var deckMenu: some View {
@@ -68,21 +56,15 @@ struct ReviewView: View {
                 }
             }
         } label: {
-            HStack(spacing: 5) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("DECK")
-                        .font(.system(size: 9, weight: .semibold))
-                        .tracking(0.8)
-                        .foregroundStyle(.tertiary)
-                    Text(model.selectedDeck.isEmpty ? "Anki Review" : Self.display(model.selectedDeck))
-                        .font(.system(size: 13, weight: .semibold))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                }
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 9)
+            HStack(spacing: 4) {
+                Text(model.selectedDeck.isEmpty ? "Anki Review" : Self.display(model.selectedDeck))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(Theme.graphite)
             }
             .contentShape(Rectangle())
         }
@@ -91,12 +73,12 @@ struct ReviewView: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .disabled(model.busy || model.decks.isEmpty)
-        .help("Choose deck")
+        .help("Choose a deck")
     }
 
     private var moreMenu: some View {
         Menu {
-            Button("Reload Decks") { model.run(.decks) }
+            Button("Reload decks") { model.run(.decks) }
                 .disabled(model.busy)
             Button("Open Anki") { Self.openAnki() }
             Divider()
@@ -105,14 +87,15 @@ struct ReviewView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .frame(width: 26, height: 26)
-                .background(Theme.well, in: Circle())
+                .foregroundStyle(Theme.graphite)
+                .frame(width: 24, height: 24)
+                .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
+        .help("More")
     }
 
     // MARK: Content
@@ -123,64 +106,72 @@ struct ReviewView: View {
         } else if case .error(let error) = model.notice {
             failure(error)
         } else if model.notice == .done {
-            StatusView(symbol: "checkmark.seal.fill", tint: Theme.gold, title: "All caught up",
-                       message: model.reviewed > 0
-                           ? "\(model.reviewed) card\(model.reviewed == 1 ? "" : "s") reviewed. Nicely done."
-                           : "No more cards in this session.") {
-                Button("Check Again") { model.run(.start) }
-                    .buttonStyle(PanelButtonStyle())
-            }
+            finished
         } else if model.notice == .empty || (model.decks.isEmpty && !model.busy) {
-            StatusView(symbol: "tray", tint: .secondary, title: "No decks",
-                       message: "Open an Anki profile, then reload.") {
-                Button("Reload Decks") { model.run(.decks) }
-                    .buttonStyle(PanelButtonStyle())
+            VStack(spacing: 12) {
+                NoteCard(title: "No decks yet") {
+                    NoteLine("Open a profile in Anki, then reload.")
+                }
+                Button("Reload decks") { model.run(.decks) }
+                    .buttonStyle(InkButtonStyle(prominent: true))
             }
         } else {
-            VStack(spacing: 14) {
-                DueCounts(stats: model.stats)
-                Button { model.run(.start) } label: {
-                    HStack(spacing: 8) {
-                        Text(model.stats?.total == 0 ? "Review Anyway" : "Start Review")
-                        KeyHint("↩", onAccent: true)
-                    }
-                }
-                .buttonStyle(PanelButtonStyle(prominent: true))
-                .keyboardShortcut(.defaultAction)
-                .disabled(model.busy || model.selectedDeck.isEmpty)
+            ready
+        }
+    }
+
+    private var ready: some View {
+        VStack(spacing: 12) {
+            NoteCard(title: model.selectedDeck.isEmpty ? "Loading decks" : Self.display(model.selectedDeck),
+                     stacked: true) {
+                NoteLine(count: model.stats?.new, " new", tint: Theme.new)
+                NoteLine(count: model.stats?.learn, " learning", tint: Theme.marginRed)
+                NoteLine(count: model.stats?.review, " due today", tint: Theme.recallGreen)
             }
+            Button { model.run(.start) } label: {
+                HStack(spacing: 8) {
+                    Text("Start review")
+                    KeyCap("return")
+                }
+            }
+            .buttonStyle(InkButtonStyle(prominent: true))
+            .keyboardShortcut(.defaultAction)
+            .disabled(model.busy || model.selectedDeck.isEmpty)
+        }
+    }
+
+    private var finished: some View {
+        VStack(spacing: 12) {
+            NoteCard(title: "Done for now", titleTint: Theme.recallGreen, stacked: true) {
+                if model.reviewed > 0 {
+                    NoteLine("\(model.reviewed) card\(model.reviewed == 1 ? "" : "s") reviewed this session.")
+                }
+                NoteLine("Anki will bring the next ones back")
+                NoteLine("when they're due.")
+            }
+            Button("Check for more") { model.run(.start) }
+                .buttonStyle(InkButtonStyle())
         }
     }
 
     private func reviewing(_ card: Card) -> some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             CardFace(card: card, revealed: model.revealed)
 
             if model.revealed {
-                HStack(spacing: 7) {
-                    ForEach(Array(card.ratings.enumerated()), id: \.offset) { index, rating in
-                        Button {
-                            NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
-                            model.run(.grade, ease: index + 1)
-                        } label: {
-                            RatingLabel(rating: rating,
-                                        interval: index < card.intervals.count ? card.intervals[index] : nil,
-                                        key: index + 1)
-                        }
-                        .buttonStyle(RatingButtonStyle())
-                        .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [])
-                        .disabled(model.busy)
-                    }
+                AnswerBar(card: card, disabled: model.busy) { ease in
+                    NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
+                    model.run(.grade, ease: ease)
                 }
-                .transition(.opacity.combined(with: .offset(y: 6)))
+                .transition(.opacity)
             } else {
                 Button { model.run(.reveal) } label: {
                     HStack(spacing: 8) {
-                        Text("Show Answer")
-                        KeyHint("space", onAccent: true)
+                        Text("Show answer")
+                        KeyCap("space")
                     }
                 }
-                .buttonStyle(PanelButtonStyle(prominent: true))
+                .buttonStyle(InkButtonStyle(prominent: true))
                 .keyboardShortcut(.space, modifiers: [])
                 .disabled(model.busy)
                 .transition(.opacity)
@@ -190,33 +181,37 @@ struct ReviewView: View {
 
     private func failure(_ error: ReviewError) -> some View {
         let title = switch error {
-        case .connection, .refused: "Can't reach Anki"
-        case .addonMissing: "AnkiConnect needed"
-        case .grade: "Check Anki"
-        case .changed: "Card changed"
-        default: "Something went wrong"
+        case .connection, .refused: "Anki isn't reachable"
+        case .addonMissing: "AnkiConnect isn't installed"
+        case .grade: "Check the last rating in Anki"
+        case .changed: "The card changed in Anki"
+        default: "Anki sent an unexpected reply"
         }
-        return StatusView(symbol: error.isUnreachable ? "antenna.radiowaves.left.and.right.slash" : "exclamationmark.triangle.fill",
-                          tint: error == .grade || error == .changed ? Theme.gold : Theme.learning,
-                          title: title, message: error.message) {
-            VStack(spacing: 7) {
-                if error.isUnreachable {
-                    Button("Start Anki in Background") { model.run(.launch) }
-                        .buttonStyle(PanelButtonStyle(prominent: true))
-                        .keyboardShortcut(.defaultAction)
-                } else if error == .changed || error == .grade {
-                    Button("Restart Deck") { model.run(.start) }
-                        .buttonStyle(PanelButtonStyle(prominent: true))
-                        .keyboardShortcut(.defaultAction)
-                }
-                HStack(spacing: 7) {
-                    Button("Retry") { model.run(.decks) }
-                    Button("Open Anki") { Self.openAnki() }
-                }
-                .buttonStyle(PanelButtonStyle())
+        return VStack(spacing: 12) {
+            NoteCard(title: title, titleTint: Theme.marginRed, ruled: false) {
+                Text(error.message)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Theme.graphite)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
             }
-            .disabled(model.busy)
+            if error.isUnreachable {
+                Button("Start Anki in the background") { model.run(.launch) }
+                    .buttonStyle(InkButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+            } else if error == .changed || error == .grade {
+                Button("Restart deck") { model.run(.start) }
+                    .buttonStyle(InkButtonStyle(prominent: true))
+                    .keyboardShortcut(.defaultAction)
+            }
+            HStack(spacing: 8) {
+                Button("Try again") { model.run(.decks) }
+                Button("Open Anki") { Self.openAnki() }
+            }
+            .buttonStyle(InkButtonStyle())
         }
+        .disabled(model.busy)
     }
 
     // MARK: Helpers
@@ -234,213 +229,207 @@ struct ReviewView: View {
 
 // MARK: - Components
 
-/// A card in Anki's reviewer style: centred text, question above, answer below a rule.
+/// Today's counts the way Anki's reviewer shows them: new + learning + due.
+private struct AnkiCounts: View {
+    let stats: DeckStats
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text("\(stats.new)").foregroundStyle(Theme.new)
+            Text("+").foregroundStyle(Theme.graphite.opacity(0.6))
+            Text("\(stats.learn)").foregroundStyle(Theme.marginRed)
+            Text("+").foregroundStyle(Theme.graphite.opacity(0.6))
+            Text("\(stats.review)").foregroundStyle(Theme.recallGreen)
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .monospacedDigit()
+        .contentTransition(.numericText())
+        .animation(.snappy, value: stats)
+        .help("\(stats.new) new, \(stats.learn) learning, \(stats.review) due")
+    }
+}
+
+/// The review card: Anki's centred question and answer, on index-card stock.
 private struct CardFace: View {
     let card: Card
     let revealed: Bool
-    private let media = "Open this card in Anki to see its full content."
+    private let media = "This card needs Anki to show its images or audio. Use Open Anki from the menu."
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 16) {
+            VStack(spacing: 14) {
                 Text(card.front.isEmpty ? media : card.front)
-                    .font(.system(size: card.front.count <= 6 ? 46 : card.front.count <= 40 ? 23 : 17,
-                                  weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(Theme.cardFont(card.front.count <= 6 ? 44 : card.front.count <= 40 ? 23 : 17, bold: true))
+                    .foregroundStyle(Theme.ink)
                 if revealed {
-                    VStack(spacing: 16) {
-                        Rectangle()
-                            .fill(LinearGradient(colors: [.clear, Theme.indigo.opacity(0.35), .clear],
-                                                 startPoint: .leading, endPoint: .trailing))
-                            .frame(height: 1)
-                        Text(card.back.isEmpty ? media : card.back)
-                            .font(.system(size: card.back.count <= 40 ? 18 : 15))
-                            .foregroundStyle(.primary.opacity(0.82))
-                    }
-                    .transition(.opacity.combined(with: .offset(y: -4)))
+                    Text(card.back.isEmpty ? media : card.back)
+                        .font(Theme.cardFont(card.back.count <= 40 ? 19 : 16))
+                        .foregroundStyle(Theme.ink.opacity(0.82))
+                        .transition(.opacity.combined(with: .offset(y: -3)))
                 }
             }
             .multilineTextAlignment(.center)
+            .lineSpacing(3)
             .textSelection(.enabled)
-            .lineSpacing(2)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 26)
-            .frame(minHeight: 160)
+            .padding(.horizontal, 22)
+            .padding(.top, 42)
+            .padding(.bottom, 26)
+            .frame(minHeight: 176)
         }
         .frame(maxHeight: 360)
         .fixedSize(horizontal: false, vertical: true)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.hairline))
-        .shadow(color: Theme.midnight.opacity(0.07), radius: 1, y: 1)
-        .shadow(color: Theme.midnight.opacity(0.08), radius: 14, y: 8)
+        .background(IndexCardBackground(headerInset: 24, ruled: false))
         .id(card.id)
-        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(x: 14)),
-                                removal: .opacity.combined(with: .offset(x: -14))))
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)),
+                                removal: .opacity.combined(with: .offset(y: -8))))
     }
 }
 
-private struct DueCounts: View {
-    let stats: DeckStats?
+/// A note written on an index card: a title above the red rule, lines below it.
+private struct NoteCard<Lines: View>: View {
+    let title: String
+    var titleTint: Color = Theme.ink
+    var stacked = false
+    var ruled = true
+    @ViewBuilder let lines: Lines
+
+    init(title: String, titleTint: Color = Theme.ink, stacked: Bool = false, ruled: Bool = true,
+         @ViewBuilder lines: () -> Lines) {
+        self.title = title
+        self.titleTint = titleTint
+        self.stacked = stacked
+        self.ruled = ruled
+        self.lines = lines()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(Theme.cardFont(17, bold: true))
+                .foregroundStyle(titleTint)
+                .lineLimit(2)
+                .frame(height: 38, alignment: .center)
+            lines
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 18)
+        .padding(.bottom, 16)
+        .background(IndexCardBackground(headerInset: 38, lineSpacing: 26, ruled: ruled))
+        .background {
+            if stacked {
+                // The rest of the deck, squared up underneath.
+                ZStack {
+                    stackCard.padding(.horizontal, 14).offset(y: 10)
+                    stackCard.padding(.horizontal, 7).offset(y: 5)
+                }
+            }
+        }
+        .padding(.bottom, stacked ? 10 : 0)
+    }
+
+    private var stackCard: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(Theme.card)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.edge))
+            .shadow(color: Color(hex: 0x1F2A5A).opacity(0.06), radius: 2, y: 1)
+    }
+}
+
+/// One line of handwriting-height text that sits on the card's ruling.
+private struct NoteLine: View {
+    private let text: Text
+
+    init(_ string: String) {
+        text = Text(string).foregroundColor(Theme.ink)
+    }
+
+    init(count: Int?, _ label: String, tint: Color) {
+        text = Text(count.map(String.init) ?? "–").foregroundColor(tint).bold()
+            + Text(label).foregroundColor(Theme.ink)
+    }
+
+    var body: some View {
+        text
+            .font(Theme.cardFont(16))
+            .lineLimit(1)
+            .frame(height: 26, alignment: .bottom)
+            .padding(.bottom, 3)
+    }
+}
+
+/// Anki's answer row: interval above each label, as one bar.
+private struct AnswerBar: View {
+    let card: Card
+    let disabled: Bool
+    let answer: (Int) -> Void
 
     var body: some View {
         HStack(spacing: 0) {
-            count(stats?.new, "New", Theme.new)
-            divider
-            count(stats?.learn, "Learning", Theme.learning)
-            divider
-            count(stats?.review, "Due", Theme.due)
-        }
-        .padding(.vertical, 18)
-        .background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.hairline))
-        .shadow(color: Theme.midnight.opacity(0.06), radius: 10, y: 5)
-    }
-
-    private var divider: some View {
-        Rectangle().fill(Theme.hairline).frame(width: 1, height: 38)
-    }
-
-    private func count(_ value: Int?, _ label: String, _ tint: Color) -> some View {
-        VStack(spacing: 4) {
-            Text(value.map(String.init) ?? "–")
-                .font(.system(size: 30, weight: .semibold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(value == nil || value == 0 ? AnyShapeStyle(.tertiary) : AnyShapeStyle(tint))
-                .contentTransition(.numericText())
-            Text(label.uppercased())
-                .font(.system(size: 10, weight: .semibold))
-                .tracking(0.6)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-    }
-}
-
-private struct StatusView<Actions: View>: View {
-    let symbol: String
-    let tint: Color
-    let title: String
-    let message: String
-    @ViewBuilder let actions: Actions
-
-    init(symbol: String, tint: Color, title: String, message: String, @ViewBuilder actions: () -> Actions) {
-        self.symbol = symbol
-        self.tint = tint
-        self.title = title
-        self.message = message
-        self.actions = actions()
-    }
-
-    var body: some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 9) {
-                Image(systemName: symbol)
-                    .font(.system(size: 24, weight: .medium))
-                    .foregroundStyle(tint)
-                    .frame(width: 54, height: 54)
-                    .background(tint.opacity(0.12), in: Circle())
-                Text(title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .lineLimit(2)
-                Text(message)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(1.5)
-                    .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(card.ratings.enumerated()), id: \.offset) { index, rating in
+                if index > 0 {
+                    Rectangle().fill(Theme.edge).frame(width: 1).padding(.vertical, 8)
+                }
+                Button { answer(index + 1) } label: {
+                    VStack(spacing: 2) {
+                        Text(index < card.intervals.count ? card.intervals[index] : " ")
+                            .font(.system(size: 11).monospacedDigit())
+                            .foregroundStyle(Theme.graphite)
+                        Text(rating.label)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(rating.tint)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SegmentStyle())
+                .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: [])
+                .help("\(rating.label) (press \(index + 1))")
             }
-            .multilineTextAlignment(.center)
-            .padding(.top, 8)
-            .padding(.horizontal, 10)
-            actions
         }
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.edge))
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .disabled(disabled)
     }
 }
 
-/// Full-width panel button that looks the same whether or not the popup is key.
-private struct PanelButtonStyle: ButtonStyle {
+private struct SegmentStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(Theme.ink.opacity(configuration.isPressed ? 0.08 : 0))
+    }
+}
+
+/// Solid ink for the one main action; plain card stock for the rest.
+private struct InkButtonStyle: ButtonStyle {
     var prominent = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(prominent ? Color.white : Color.primary)
-            .frame(maxWidth: .infinity, minHeight: 36)
-            .background {
-                if prominent {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(LinearGradient(colors: [Theme.indigo, Theme.indigoDeep], startPoint: .top, endPoint: .bottom))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .strokeBorder(LinearGradient(colors: [.white.opacity(0.28), .clear],
-                                                         startPoint: .top, endPoint: .bottom)))
-                        .shadow(color: Theme.indigoDeep.opacity(0.35), radius: 6, y: 3)
-                } else {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Theme.well)
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.hairline))
-                }
-            }
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .opacity(configuration.isPressed ? 0.9 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .foregroundStyle(prominent ? Theme.inkOnFill : Theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background(prominent ? Theme.ink : Theme.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(prominent ? .clear : Theme.edge))
+            .opacity(configuration.isPressed ? 0.82 : 1)
             .contentShape(Rectangle())
     }
 }
 
-private struct KeyHint: View {
+/// A key on the keyboard, drawn as a keycap.
+private struct KeyCap: View {
     let key: String
-    let onAccent: Bool
-    init(_ key: String, onAccent: Bool = false) {
-        self.key = key
-        self.onAccent = onAccent
-    }
+    init(_ key: String) { self.key = key }
 
     var body: some View {
         Text(key)
-            .font(.system(size: 10, weight: .semibold).monospaced())
+            .font(.system(size: 10, weight: .medium))
             .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(onAccent ? AnyShapeStyle(.white.opacity(0.18)) : AnyShapeStyle(.primary.opacity(0.08)),
-                        in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .opacity(0.85)
-    }
-}
-
-/// Anki's answer button: interval on top, coloured label, plus the key that triggers it.
-private struct RatingLabel: View {
-    let rating: Rating
-    let interval: String?
-    let key: Int
-
-    var body: some View {
-        VStack(spacing: 3) {
-            Text(interval ?? " ")
-                .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                .foregroundStyle(.secondary)
-            Text(rating.label)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(rating.tint)
-        }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .topTrailing) {
-            Text("\(key)")
-                .font(.system(size: 9, weight: .semibold).monospaced())
-                .foregroundStyle(.tertiary)
-                .offset(x: -6, y: -3)
-        }
-    }
-}
-
-private struct RatingButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .padding(.vertical, 9)
-            .background(Theme.card, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Theme.hairline))
-            .shadow(color: Theme.midnight.opacity(configuration.isPressed ? 0.02 : 0.07), radius: 4, y: 2)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
-            .contentShape(Rectangle())
+            .padding(.vertical, 1)
+            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(lineWidth: 0.8).opacity(0.45))
+            .opacity(0.8)
     }
 }
 
@@ -448,9 +437,9 @@ private extension Rating {
     /// Anki's colours for each answer.
     var tint: Color {
         switch self {
-        case .again: Theme.learning
-        case .hard: .secondary
-        case .good: Theme.due
+        case .again: Theme.marginRed
+        case .hard: Theme.graphite
+        case .good: Theme.recallGreen
         case .easy: Theme.new
         }
     }
