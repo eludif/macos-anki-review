@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anki Review — your Anki deck in the Mac menu bar</title>
+<meta name="description" content="Anki Review puts your Anki decks in the macOS menu bar. Flip a card, rate it, get back to work. Anki Desktop keeps the schedule. Free and open source.">
+<meta property="og:title" content="Anki Review for macOS">
+<meta property="og:description" content="Review a few cards. Get back to work. Your Anki decks, one click away in the menu bar.">
+<meta property="og:image" content="assets/hero.png">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --paper: #f7f7fb;
+    --paper-deep: #eeeff7;
+    --ink: #0e1330;
+    --ink-soft: #4a4f6a;
+    --ink-faint: #868aa3;
+    --rule: #e2e4ef;
+    --card: #ffffff;
+    --indigo: #4b4fd6;
+    --indigo-deep: #3438a8;
+    --gold: #d99a1e;
+    --new: #2f6fdb;
+    --learning: #d8453b;
+    --due: #2a9461;
+    --serif: "New York", ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --wrap: 1080px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0b0d1a;
+      --paper-deep: #111427;
+      --ink: #eef0fa;
+      --ink-soft: #b4b8d0;
+      --ink-faint: #7d82a0;
+      --rule: #23273f;
+      --card: #151935;
+      --indigo: #7c80f5;
+      --gold: #f2b84b;
+      --new: #6fa3f7;
+      --learning: #f2766d;
+      --due: #5cc98f;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 520px at 85% -120px, color-mix(in srgb, var(--indigo) 14%, transparent), transparent 70%),
+      radial-gradient(700px 400px at -10% 30px, color-mix(in srgb, var(--gold) 9%, transparent), transparent 70%),
+      var(--paper);
+    background-repeat: no-repeat;
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  img { max-width: 100%; display: block; }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+
+  /* Nav */
+  nav.top {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+    -webkit-backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid var(--rule);
+  }
+  nav.top .wrap { display: flex; align-items: center; gap: 28px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; text-decoration: none; letter-spacing: -0.01em; }
+  .brand img { width: 26px; height: 26px; }
+  nav.top .links { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
+  nav.top .links a { text-decoration: none; color: var(--ink-soft); }
+  nav.top .links a:hover { color: var(--ink); }
+
+  /* Rating stripe: the brand motif */
+  .stripe { display: flex; gap: 5px; }
+  .stripe i { display: block; width: 7px; height: 7px; border-radius: 50%; }
+  .stripe i:nth-child(1) { background: var(--new); }
+  .stripe i:nth-child(2) { background: var(--learning); }
+  .stripe i:nth-child(3) { background: var(--due); }
+  .stripe i:nth-child(4) { background: var(--gold); width: 22px; border-radius: 4px; }
+
+  /* Type */
+  h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 0; }
+  h1 { font-size: clamp(44px, 6.4vw, 76px); }
+  h2 { font-size: clamp(32px, 4vw, 46px); }
+  h3 { font-size: 22px; letter-spacing: -0.01em; }
+  .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
+  .lede { font-size: 20px; color: var(--ink-soft); max-width: 34em; }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 13px 22px; border-radius: 12px;
+    font: 600 16px/1 var(--sans); text-decoration: none;
+    border: 1px solid var(--ink); transition: transform .12s ease, background .12s ease;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn.primary {
+    color: #fff; border-color: transparent;
+    background: linear-gradient(180deg, #5d61e6, var(--indigo-deep));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 10px 24px -10px rgba(52,56,168,.6);
+  }
+  .btn.primary:hover { background: linear-gradient(180deg, #6a6ef0, #3b3fb5); }
+  .btn.ghost { color: var(--ink); background: transparent; border-color: var(--rule); }
+  .btn.ghost:hover { border-color: var(--ink-faint); }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* Hero */
+  header.hero { padding: 84px 0 40px; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  .hero .stripe { margin-bottom: 26px; }
+  .hero h1 { margin: 14px 0 22px; }
+  .hero .actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 32px 0 18px; }
+  .hero .note { font-size: 14px; color: var(--ink-faint); }
+
+  /* Menu bar mockup around the real screenshot */
+  .desk {
+    position: relative; border-radius: 18px; overflow: hidden;
+    background:
+      radial-gradient(70% 60% at 90% 10%, rgba(242,184,75,.38) 0%, transparent 60%),
+      radial-gradient(90% 80% at 0% 100%, rgba(124,128,245,.55) 0%, transparent 65%),
+      linear-gradient(160deg, #1a1f4a 0%, #0e1330 70%);
+    padding: 0 0 40px;
+    box-shadow: 0 40px 80px -36px rgba(14, 19, 48, .7);
+  }
+  .menubar {
+    display: flex; align-items: center; gap: 16px;
+    height: 30px; padding: 0 14px;
+    background: rgba(10, 12, 30, .45);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    font: 500 13px/1 var(--sans); color: #f2f3fa;
+  }
+  .menubar .app { font-weight: 700; }
+  .menubar .right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .menubar .ours {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 3px 7px; border-radius: 5px; background: rgba(255, 255, 255, .2);
+  }
+  .menubar svg { width: 15px; height: 15px; }
+  .popup {
+    width: min(380px, 84%); margin: 8px 18px 0 auto;
+    border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, .5);
+    box-shadow: 0 30px 60px -20px rgba(0, 0, 0, .6), 0 2px 6px rgba(0, 0, 0, .15);
+  }
+
+  /* Sections */
+  section { padding: 96px 0; border-top: 1px solid var(--rule); }
+  .section-head { max-width: 640px; margin-bottom: 52px; }
+  .section-head p { color: var(--ink-soft); font-size: 19px; margin: 16px 0 0; }
+
+  /* Steps */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; counter-reset: step; }
+  .step { counter-increment: step; }
+  .step::before {
+    content: counter(step, decimal-leading-zero);
+    display: block; font: 600 15px/1 var(--mono); color: var(--ink-faint); margin-bottom: 18px;
+  }
+  .step h3 { margin-bottom: 10px; }
+  .step p { margin: 0; color: var(--ink-soft); }
+  kbd {
+    font: 600 13px/1 var(--mono); padding: 3px 7px; border-radius: 6px;
+    border: 1px solid var(--rule); border-bottom-width: 2px; background: var(--card); color: var(--ink);
+    white-space: nowrap;
+  }
+
+  /* Gallery */
+  .gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; align-items: start; margin-top: 64px; }
+  .shot figure { margin: 0; }
+  .shot img { border-radius: 16px; border: 1px solid var(--rule); box-shadow: 0 24px 48px -28px rgba(14, 19, 48, .45); }
+  .shot figcaption { font-size: 14px; color: var(--ink-faint); margin-top: 12px; }
+
+  /* Features */
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; }
+  .feature { background: var(--card); padding: 30px 28px 34px; }
+  .feature .dot { width: 10px; height: 10px; border-radius: 50%; margin-bottom: 20px; }
+  .feature h3 { font-size: 21px; margin-bottom: 10px; }
+  .feature p { margin: 0; color: var(--ink-soft); font-size: 16px; }
+
+  /* Install */
+  .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .install-grid > *, .needs > *, .hero-grid > * { min-width: 0; }
+  .panel { background: var(--card); border: 1px solid var(--rule); border-radius: 18px; padding: 30px; }
+  .panel h3 { margin-bottom: 8px; }
+  .panel p { color: var(--ink-soft); margin: 0 0 20px; font-size: 16px; }
+  .panel .meta { font-size: 14px; color: var(--ink-faint); margin: 14px 0 0; }
+  .code {
+    position: relative; display: flex; align-items: center; gap: 12px;
+    background: #0e1330; color: #e8eaf8; border-radius: 12px; padding: 16px 18px;
+    font: 14px/1.5 var(--mono);
+  }
+  .code code { flex: 1; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .code code::-webkit-scrollbar { display: none; }
+  .code .prompt { color: #7d82a0; user-select: none; }
+  .copy {
+    flex: none; font: 600 12px/1 var(--sans); color: #f2ecdf; background: rgba(255,255,255,.1);
+    border: 1px solid rgba(255,255,255,.16); border-radius: 7px; padding: 7px 10px; cursor: pointer;
+  }
+  .copy:hover { background: rgba(255,255,255,.18); }
+  .needs { margin-top: 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .needs ol, .needs ul { margin: 12px 0 0; padding-left: 20px; color: var(--ink-soft); }
+  .needs li { margin: 8px 0; }
+  .needs a { text-underline-offset: 3px; }
+  .callout { border-left: 3px solid var(--gold); padding: 4px 0 4px 18px; }
+  .callout h3 { font-size: 19px; margin-bottom: 8px; }
+  .callout p { margin: 0; color: var(--ink-soft); font-size: 16px; }
+
+  /* FAQ */
+  .faq { max-width: 760px; }
+  details { border-bottom: 1px solid var(--rule); padding: 20px 0; }
+  details summary { cursor: pointer; list-style: none; font-family: var(--serif); font-size: 21px; font-weight: 600; display: flex; justify-content: space-between; gap: 20px; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::after { content: "+"; font-family: var(--sans); font-weight: 400; color: var(--ink-faint); }
+  details[open] summary::after { content: "–"; }
+  details p { color: var(--ink-soft); margin: 12px 0 0; }
+
+  /* Footer */
+  footer { border-top: 1px solid var(--rule); padding: 44px 0 60px; font-size: 14px; color: var(--ink-faint); }
+  footer .wrap { display: grid; grid-template-columns: 1fr auto; gap: 18px 40px; }
+  footer .links { display: flex; gap: 20px; flex-wrap: wrap; }
+  footer .links a { text-decoration: none; }
+  footer .links a:hover { color: var(--ink); }
+  footer .legal { grid-column: 1 / -1; max-width: 640px; }
+
+  @media (max-width: 900px) {
+    .hero-grid, .install-grid, .needs { grid-template-columns: 1fr; }
+    .steps, .gallery, .features { grid-template-columns: 1fr; }
+    header.hero { padding-top: 56px; }
+    nav.top .links a:not(.gh) { display: none; }
+    section { padding: 72px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/logo.svg" alt="">Anki Review</a>
+    <div class="links">
+      <a href="#how">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a class="gh" href="https://github.com/eludif/macos-anki-review">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <span class="eyebrow">Free &amp; open source · macOS 14+</span>
+      <h1>Review a few cards. Get back to work.</h1>
+      <p class="lede">Anki Review puts your Anki decks in the Mac menu bar. Flip a card, rate it, close the popup. Anki Desktop still keeps the schedule.</p>
+      <div class="actions">
+        <a class="btn primary" href="https://github.com/eludif/macos-anki-review/releases/latest">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 17h12"/></svg>
+          Download for macOS
+        </a>
+        <a class="btn ghost" href="https://github.com/eludif/macos-anki-review">View source</a>
+      </div>
+      <p class="note">Needs Anki Desktop with the AnkiConnect add-on · Apple silicon</p>
+    </div>
+
+    <div class="desk" role="img" aria-label="The Anki Review popup open below its menu bar icon, showing a Spanish card with Again, Hard, Good and Easy buttons">
+      <div class="menubar" aria-hidden="true">
+        <span class="app">Notes</span><span>File</span><span>Edit</span><span>View</span>
+        <span class="right">
+          <span class="ours">
+            <svg viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="5" width="12" height="9" rx="2"/><rect x="3.5" y="3" width="9" height="1.2" rx=".6"/><rect x="5" y="1.2" width="6" height="1.1" rx=".55"/></svg>
+          </span>
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6.2a8.5 8.5 0 0 1 12 0M4.3 8.6a5.2 5.2 0 0 1 7.4 0M6.6 11a1.9 1.9 0 0 1 2.8 0"/></svg>
+          <span>Thu 26 Nov&nbsp; 9:41</span>
+        </span>
+      </div>
+      <img class="popup" src="assets/hero.png" width="384" height="326" alt="">
+    </div>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">How it works</span>
+      <h2>Anki keeps the schedule. You keep your flow.</h2>
+      <p>Anki Review is a small window onto Anki Desktop, in Anki's own colours, with Anki's own intervals on every button. It never schedules anything itself, so every rating lands in your real collection and syncs as usual.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <h3>Pick a deck</h3>
+        <p>Choose any deck from the header and see today's <b style="color:var(--new)">new</b>, <b style="color:var(--learning)">learning</b>, and <b style="color:var(--due)">due</b> counts, just as Anki shows them.</p>
+      </div>
+      <div class="step">
+        <h3>Flip the card</h3>
+        <p>Press <kbd>return</kbd> to start, then <kbd>space</kbd> to show the answer. No window switching, no lost context.</p>
+      </div>
+      <div class="step">
+        <h3>Rate and move on</h3>
+        <p>Press <kbd>1</kbd>–<kbd>4</kbd> for Again, Hard, Good, or Easy, with Anki's next interval shown on each button. Close the popup any time; Anki picks up where you left off.</p>
+      </div>
+    </div>
+
+    <div class="gallery">
+      <div class="shot"><figure><img src="assets/idle.png" width="384" height="221" alt="Deck start screen showing 20 new, 5 learning and 31 due cards" loading="lazy"><figcaption>Today's counts, before you start.</figcaption></figure></div>
+      <div class="shot"><figure><img src="assets/question-dark.png" width="384" height="293" alt="A question card in dark mode with a Show Answer button" loading="lazy"><figcaption>Looks at home in dark mode.</figcaption></figure></div>
+      <div class="shot"><figure><img src="assets/done.png" width="384" height="249" alt="All caught up screen with a gold seal: 24 cards reviewed" loading="lazy"><figcaption>Know when you're done.</figcaption></figure></div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Features</span>
+      <h2>Small sessions, all day long.</h2>
+      <p>Built for the five minutes between meetings, builds, and tasks, not one big backlog at night.</p>
+    </div>
+    <div class="features">
+      <div class="feature"><div class="dot" style="background:var(--indigo)"></div><h3>Keyboard first</h3><p><kbd>return</kbd> starts, <kbd>space</kbd> reveals, <kbd>1</kbd>–<kbd>4</kbd> rates, <kbd>esc</kbd> closes. Your hands never leave the keyboard.</p></div>
+      <div class="feature"><div class="dot" style="background:var(--new)"></div><h3>Any deck, any time</h3><p>Switch decks from the header, including nested ones. Anki Review remembers your last pick.</p></div>
+      <div class="feature"><div class="dot" style="background:var(--due)"></div><h3>Anki's intervals, built in</h3><p>Every button shows when you'll see the card next, straight from Anki's scheduler. Before every rating, Anki Review checks that the card is still the one in front of you.</p></div>
+      <div class="feature"><div class="dot" style="background:var(--learning)"></div><h3>Starts Anki for you</h3><p>If Anki isn't running, one click launches it hidden in the background and waits for your decks.</p></div>
+      <div class="feature"><div class="dot" style="background:var(--gold)"></div><h3>Native and light</h3><p>A small SwiftUI app with no Dock icon. It follows your light or dark appearance and stays out of the way.</p></div>
+      <div class="feature"><div class="dot" style="background:var(--indigo)"></div><h3>Stays on your Mac</h3><p>It only talks to AnkiConnect on 127.0.0.1. No accounts, no analytics, no servers.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Install</span>
+      <h2>Free. Running in a minute.</h2>
+    </div>
+
+    <div class="install-grid">
+      <div class="panel">
+        <h3>Download</h3>
+        <p>Grab the latest release, unzip it, and drag <strong>Anki Review</strong> to Applications. Then look for the stacked-cards icon in your menu bar.</p>
+        <a class="btn primary" href="https://github.com/eludif/macos-anki-review/releases/latest">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 17h12"/></svg>
+          Download for macOS
+        </a>
+        <p class="meta">Latest release on GitHub · macOS 14 or later</p>
+      </div>
+      <div class="panel">
+        <h3>Or use the Terminal</h3>
+        <p>Installs to /Applications without sudo. Run it again any time to update.</p>
+        <div class="code"><code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/eludif/macos-anki-review/main/scripts/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/eludif/macos-anki-review/main/scripts/install.sh | sh">Copy</button></div>
+        <p class="meta">It's a short script: <a href="https://github.com/eludif/macos-anki-review/blob/main/scripts/install.sh">read it first</a>, as you should with anything piped into a shell.</p>
+      </div>
+    </div>
+
+    <div class="needs">
+      <div>
+        <h3>You'll need</h3>
+        <ul>
+          <li>macOS 14 Sonoma or later</li>
+          <li><a href="https://apps.ankiweb.net">Anki Desktop</a>, running (it can stay hidden)</li>
+          <li>The <a href="https://ankiweb.net/shared/info/2055492159">AnkiConnect</a> add-on: in Anki, open <strong>Tools → Add-ons → Get Add-ons…</strong>, enter <kbd>2055492159</kbd>, and restart Anki.</li>
+        </ul>
+      </div>
+      <div class="callout">
+        <h3>First launch: “Apple could not verify…”</h3>
+        <p>Anki Review isn't notarized yet. If macOS blocks it, open <strong>System Settings → Privacy &amp; Security</strong> and click <strong>Open Anyway</strong>. You only do this once, and the Terminal install skips it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap faq">
+    <div class="section-head">
+      <span class="eyebrow">Questions</span>
+      <h2>Good to know</h2>
+    </div>
+    <details>
+      <summary>Does it replace Anki?</summary>
+      <p>No. Anki Review is a companion. Anki Desktop does all the scheduling and stores your collection; Anki Review just lets you answer cards without opening Anki's window.</p>
+    </details>
+    <details>
+      <summary>Will my reviews sync to my phone?</summary>
+      <p>Yes, the same way as any review in Anki Desktop. Sync Anki Desktop, then AnkiDroid or AnkiMobile, through your AnkiWeb account.</p>
+    </details>
+    <details>
+      <summary>What about images, audio, and fancy templates?</summary>
+      <p>For now Anki Review shows the text of each card. For cards that rely on images, audio, or custom template scripts, use <strong>Open Anki</strong> from the ⋯ menu. Full card rendering is next on the roadmap.</p>
+    </details>
+    <details>
+      <summary>Is there a Linux version?</summary>
+      <p>Yes, for Omarchy: <a href="https://github.com/eludif/omarchy-anki-review">omarchy-anki-review</a> puts the same reviewer in the Omarchy bar.</p>
+    </details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="assets/logo.svg" alt="">Anki Review</a>
+    <div class="links">
+      <a href="https://github.com/eludif/macos-anki-review">GitHub</a>
+      <a href="https://github.com/eludif/macos-anki-review/releases">Releases</a>
+      <a href="https://github.com/eludif/macos-anki-review/issues">Report an issue</a>
+      <a href="https://github.com/eludif/macos-anki-review/blob/main/LICENSE">MIT License</a>
+    </div>
+    <p class="legal">Anki Review is an independent, open-source companion app. It is not affiliated with or endorsed by Anki, AnkiWeb, or Ankitects. Anki is a trademark of its respective owner.</p>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll(".copy").forEach(function (button) {
+    button.addEventListener("click", function () {
+      navigator.clipboard.writeText(button.dataset.copy).then(function () {
+        button.textContent = "Copied";
+        setTimeout(function () { button.textContent = "Copy"; }, 1600);
+      });
+    });
+  });
+</script>
+</body>
+</html>

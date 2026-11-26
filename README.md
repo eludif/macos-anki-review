@@ -30,7 +30,18 @@ Reload Decks, Open Anki, and Quit are in the ⋯ menu.
   once to load the add-on. Keep the add-on on its default local address,
   `127.0.0.1:8765`, without an API key.
 
-## Build and install
+Website: https://eludif.github.io/macos-anki-review/ (source in `docs/`).
+
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/eludif/macos-anki-review/main/scripts/install.sh | sh
+```
+
+Or download `AnkiReview.zip` from the latest release and drag the app to
+Applications.
+
+## Build from source
 
 ```sh
 ./scripts/build-app.sh --install
@@ -38,7 +49,8 @@ open ~/Applications/"Anki Review.app"
 ```
 
 The script builds a release binary, wraps it in `build/Anki Review.app`,
-ad-hoc signs it, and with `--install` copies it to `~/Applications`. If Xcode is
+ad-hoc signs it, and with `--install` copies it to `~/Applications`. Use
+`--zip` to produce `build/AnkiReview.zip`, the asset a release needs. If Xcode is
 installed but its licence has not been accepted, the script falls back to the
 Command Line Tools.
 

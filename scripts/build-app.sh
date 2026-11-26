@@ -1,5 +1,7 @@
 #!/bin/sh
-# Builds "Anki Review.app" in ./build. Pass --install to copy it to ~/Applications.
+# Builds "Anki Review.app" in ./build.
+#   --install  also copy it to ~/Applications
+#   --zip      also write build/AnkiReview.zip, the release asset install.sh downloads
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -18,6 +20,12 @@ cp "$bin" "$app/Contents/MacOS/AnkiReview"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 echo "Built $app"
+
+if [ "${1:-}" = "--zip" ]; then
+    rm -f build/AnkiReview.zip
+    ditto -c -k --keepParent "$app" build/AnkiReview.zip
+    echo "Packed build/AnkiReview.zip"
+fi
 
 if [ "${1:-}" = "--install" ]; then
     mkdir -p "$HOME/Applications"

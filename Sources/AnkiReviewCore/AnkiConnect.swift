@@ -49,6 +49,16 @@ public struct Card: Equatable, Sendable {
     public let back: String
     /// Ratings in Anki's physical button order; the ease sent to Anki is index + 1.
     public let ratings: [Rating]
+    /// Anki's next-interval labels for each rating ("<10m", "4d"), when AnkiConnect provides them.
+    public let intervals: [String]
+
+    public init(id: Int, front: String, back: String, ratings: [Rating], intervals: [String] = []) {
+        self.id = id
+        self.front = front
+        self.back = back
+        self.ratings = ratings
+        self.intervals = intervals
+    }
 }
 
 public struct DeckStats: Equatable, Sendable {
@@ -126,8 +136,14 @@ public struct AnkiConnect: Sendable {
         guard buttons == Array(1...max(buttons.count, 1)), let ratings = layouts[buttons.count]
         else { throw .response }
 
+        // Anki returns all four labels; keep the ones for the buttons this card shows.
+        let labels = card["nextReviews"] as? [String] ?? []
+        let intervals = labels.count == 4 && ratings.count < 4
+            ? ratings.map { labels[[Rating.again, .hard, .good, .easy].firstIndex(of: $0)!] }
+            : labels.count == ratings.count ? labels : []
+
         return Card(id: id, front: CardText.plain(question),
-                    back: CardText.plain(CardText.answerOnly(answer)), ratings: ratings)
+                    back: CardText.plain(CardText.answerOnly(answer)), ratings: ratings, intervals: intervals)
     }
 
     /// Today's due counts for one deck, as Anki's deck list shows them.
