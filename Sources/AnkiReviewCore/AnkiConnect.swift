@@ -51,6 +51,18 @@ public struct Card: Equatable, Sendable {
     public let ratings: [Rating]
 }
 
+public struct DeckStats: Equatable, Sendable {
+    public let new: Int
+    public let learn: Int
+    public let review: Int
+    public init(new: Int, learn: Int, review: Int) {
+        self.new = new
+        self.learn = learn
+        self.review = review
+    }
+    public var total: Int { new + learn + review }
+}
+
 /// Talks to the AnkiConnect add-on on its default local address, without an API key.
 public struct AnkiConnect: Sendable {
     static let maxResponse = 2 * 1024 * 1024
@@ -116,6 +128,17 @@ public struct AnkiConnect: Sendable {
 
         return Card(id: id, front: CardText.plain(question),
                     back: CardText.plain(CardText.answerOnly(answer)), ratings: ratings)
+    }
+
+    /// Today's due counts for one deck, as Anki's deck list shows them.
+    public func stats(deck: String) async throws(ReviewError) -> DeckStats? {
+        guard let all = try await request("getDeckStats", ["decks": [deck]]) as? [String: [String: Any]]
+        else { throw .response }
+        guard let entry = all.values.first(where: { $0["name"] as? String == deck }) else { return nil }
+        guard let new = entry["new_count"] as? Int, let learn = entry["learn_count"] as? Int,
+              let review = entry["review_count"] as? Int
+        else { throw .response }
+        return DeckStats(new: new, learn: learn, review: review)
     }
 
     public func start(deck: String) async throws(ReviewError) -> Card? {

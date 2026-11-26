@@ -8,14 +8,16 @@ This is the macOS counterpart of
 [omarchy-anki-review](https://github.com/eludif/omarchy-anki-review), built as a
 native SwiftUI menu bar app.
 
+Choose a deck from the header to see today's new, learning, and due counts.
 After revealing the answer, choose **Again**, **Hard**, **Good**, or **Easy**.
+Reload Decks, Open Anki, and Quit are in the ⋯ menu.
 
 | Key | Action |
 | --- | --- |
 | Return | Start reviewing the selected deck |
 | Space | Show answer |
 | 1–4 | Rate the card (by button position) |
-| Esc | Leave the deck list or close the popup |
+| Esc | Close the popup |
 | ⌘Q | Quit |
 
 ## Requirements
@@ -51,7 +53,7 @@ When AnkiConnect is unreachable, **Start in background** launches Anki hidden,
 without taking focus, and waits up to 15 seconds for the deck list. An already
 connected Anki session is reused. If Anki is open without a working AnkiConnect
 instance, check the add-on in the existing window. Use **Open Anki** in the
-popup footer to bring Anki to the front, for example to answer a profile prompt.
+⋯ menu to bring Anki to the front, for example to answer a profile prompt.
 
 ## Review and sync
 
